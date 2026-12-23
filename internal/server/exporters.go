@@ -15,7 +15,7 @@ import (
 
 func (s *Server) resolveGatewayHostPort(r *http.Request, snap model.Snapshot) (string, int) {
 	host := "127.0.0.1"
-	port := 10808
+	port := 18080
 	if h, p, err := net.SplitHostPort(snap.Status.SocksAddr); err == nil {
 		if h != "" && h != "0.0.0.0" && h != "::" {
 			host = h

@@ -23,6 +23,6 @@ echo "${NEW_PID}" > "${PID_FILE}"
 
 echo "✅ V2Pulse 已在后台启动 (PID ${NEW_PID})"
 echo "  Web 控制台 : http://127.0.0.1:8787"
-echo "  SOCKS5 网关: 127.0.0.1:10808"
+echo "  SOCKS5 网关: 127.0.0.1:18080"
 echo "  查看日志   : tail -f ${LOG_FILE}"
 echo "  停止服务   : kill \$(cat ${PID_FILE})"

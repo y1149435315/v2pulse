@@ -108,7 +108,7 @@ func (m *Manager) Reload(nodes []model.Node, cfg model.AppConfig) error {
 
 	port := cfg.CoreInternalPort
 	if port <= 0 {
-		port = 10818
+		port = 18088
 	}
 
 	var (
@@ -238,7 +238,7 @@ func (m *Manager) InternalAddr() string {
 	defer m.mu.Unlock()
 	p := m.internalPort
 	if p <= 0 {
-		p = 10818
+		p = 18088
 	}
 	return fmt.Sprintf("127.0.0.1:%d", p)
 }

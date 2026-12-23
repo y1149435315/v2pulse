@@ -28,7 +28,7 @@
 - **Real Exit Country Grouping**
   Pre-groups nodes by flag emoji/name keywords, then automatically corrects each node's country group to its verified exit IP country once `ipx.al` checks it.
 - **Instant Zero-Restart Node Switching**
-  Runs a single multiplexed `sing-box` or `xray` core process (low RAM footprint for phones) behind a fixed local SOCKS5 (`127.0.0.1:10808`) and HTTP (`127.0.0.1:10809`) gateway. Clicking any node or country "Best" button switches traffic atomically in milliseconds **without disconnecting your VPN app**. Supports Manual Pin, Auto-Best in Country, Global Auto-Best, and Automatic Failover.
+  Runs a single multiplexed `sing-box` or `xray` core process (low RAM footprint for phones) behind a fixed local SOCKS5 (`127.0.0.1:18080`) and HTTP (`127.0.0.1:18081`) gateway. Clicking any node or country "Best" button switches traffic atomically in milliseconds **without disconnecting your VPN app**. Supports Manual Pin, Auto-Best in Country, Global Auto-Best, and Automatic Failover.
 - **Multi-Client Gateway &amp; Filtered Subscription Exporters**
   - **Clash / FlClash / Mihomo / Clash Verge**: `/sub/clash/gateway`, `/sub/clash/all`, `/sub/clash/country/{CC}` (auto-generates per-country `proxy-groups` &amp; `url-test`)
   - **v2rayNG / v2rayN / Shadowrocket / Karing**: `/sub/gateway`, `/sub/all`, `/sub/country/{CC}`
@@ -66,7 +66,7 @@ Open your phone browser and visit: **`http://127.0.0.1:8787`**
 
 ### 2. Connect Your VPN App (Zero-Loop Setup, One-Time)
 
-Because V2Pulse runs inside Termux and exposes a local SOCKS5 gateway on `127.0.0.1:10808`, **excluding Termux from your VPN app** prevents routing loops:
+Because V2Pulse runs inside Termux and exposes a local SOCKS5 gateway on `127.0.0.1:18080`, **excluding Termux from your VPN app** prevents routing loops:
 
 - **Clash (FlClash / ClashMetaForAndroid)**
   1. Open **Settings → Access Control (Per-App Proxy)** → choose **Blacklist / Exclude Mode** → check **Termux**.
@@ -106,8 +106,8 @@ To cross-compile static binaries for Linux `amd64` and Android Termux `arm64`:
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-web` | `127.0.0.1:8787` | Web console &amp; subscription server bind address |
-| `-socks` | `127.0.0.1:10808` | Fixed local SOCKS5 gateway bind address |
-| `-http` | `127.0.0.1:10809` | Fixed local HTTP/CONNECT proxy bind address |
+| `-socks` | `127.0.0.1:18080` | Fixed local SOCKS5 gateway bind address |
+| `-http` | `127.0.0.1:18081` | Fixed local HTTP/CONNECT proxy bind address |
 | `-data` | `~/.v2pulse` | Directory for config, history, and IP quality cache |
 | `-lan` | `false` | Expose Web UI &amp; proxy ports to LAN devices |
 | `-demo` | `false` | Run with built-in demo nodes &amp; simulated latency |
@@ -117,14 +117,14 @@ To cross-compile static binaries for Linux `amd64` and Android Termux `arm64`:
 ```
 Phone Apps ──► VPN App (Clash / v2rayNG / sing-box, bypass Termux)
                     │
-                    ▼  SOCKS5 (127.0.0.1:10808)
+                    ▼  SOCKS5 (127.0.0.1:18080)
            ┌─────────────────┐
            │  V2Pulse (Go)   │◄─── Mobile Browser (http://127.0.0.1:8787)
            │  Atomic Switch  │     • Real-time latency &amp; sparklines (SSE)
            │  Latency Probe  │     • ipx.al IP health scoring &amp; 6h cache
            │  ipx.al Scorer  │     • Country grouping &amp; auto-failover
            └────────┬────────┘
-                    │  Single multiplexed SOCKS5 port (127.0.0.1:10818)
+                    │  Single multiplexed SOCKS5 port (127.0.0.1:18088)
                     ▼  username = outbound tag
            ┌─────────────────┐
            │ sing-box / xray │ ──► Direct Internet (bypasses VPN app)

@@ -328,7 +328,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSubGateway(w http.ResponseWriter, r *http.Request) {
 	snap := s.engine.Snapshot()
 	host := "127.0.0.1"
-	port := "10808"
+	port := "18080"
 	if h, p, err := net.SplitHostPort(snap.Status.SocksAddr); err == nil {
 		if h != "" && h != "0.0.0.0" && h != "::" {
 			host = h

@@ -252,7 +252,7 @@
 
     $("gatewayTraffic").textContent = formatBytes((st.totalBytesUp || 0) + (st.totalBytesDown || 0));
     $("gatewayConns").textContent = `${st.activeConnections || 0} 活跃 / ${st.totalConnections || 0} 次`;
-    $("gatewayAddrInfo").textContent = `SOCKS5 ${st.socksAddr || "127.0.0.1:10808"} · HTTP ${st.httpAddr || "127.0.0.1:10809"}`;
+    $("gatewayAddrInfo").textContent = `SOCKS5 ${st.socksAddr || "127.0.0.1:18080"} · HTTP ${st.httpAddr || "127.0.0.1:18081"}`;
 
     // Sync policy controls
     const p = snap.config.policy;
@@ -533,7 +533,7 @@
 
   function renderConnectGuide() {
     const origin = window.location.origin;
-    const socksAddr = state.snapshot.status.socksAddr || "127.0.0.1:10808";
+    const socksAddr = state.snapshot.status.socksAddr || "127.0.0.1:18080";
     const hostPort = socksAddr.replace(/^0\.0\.0\.0:/, `${window.location.hostname || "127.0.0.1"}:`);
     const singleSocks = `socks://${hostPort}#V2Pulse%E6%99%BA%E8%83%BD%E7%BD%91%E5%85%B3`;
     const countries = (state.snapshot.countries || []).filter((c) => c.code !== "UN");

@@ -153,13 +153,14 @@ type AppConfig struct {
 	AllowLAN             bool          `json:"allowLAN"`
 }
 
-// DefaultConfig returns sensible Termux-friendly defaults.
+// DefaultConfig returns sensible Termux-friendly defaults that avoid colliding
+// with v2rayNG (10808/10809), Clash (7890), and sing-box/NekoBox (2080).
 func DefaultConfig() AppConfig {
 	return AppConfig{
 		WebAddr:            "127.0.0.1:8787",
-		SocksAddr:          "127.0.0.1:10808",
-		HTTPAddr:           "127.0.0.1:10809",
-		CoreInternalPort:   10818,
+		SocksAddr:          "127.0.0.1:18080",
+		HTTPAddr:           "127.0.0.1:18081",
+		CoreInternalPort:   18088,
 		CoreEngine:         "auto",
 		LatencyTestURL:     "https://cp.cloudflare.com/generate_204",
 		LatencyIntervalSec: 45,
