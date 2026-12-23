@@ -1,0 +1,5 @@
+dist/
+.v2pulse/
+*.log
+*.pid
+.DS_Store

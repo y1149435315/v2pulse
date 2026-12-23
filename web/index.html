@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="V2Pulse - 本地代理网关与节点实时延迟、ipx.al IP 质量评分、按国家分组一键切换控制台" />
+  <title>V2Pulse · 节点延迟与 IP 质量控制台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M5 16h5l3-9 5 18 3-9h6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">V2Pulse</h1>
+            <div class="brand-sub" id="coreStatusLine">连接中…</div>
+          </div>
+        </div>
+
+        <nav class="desktop-nav" aria-label="主导航">
+          <button class="nav-tab active" data-tab="nodes">节点监控</button>
+          <button class="nav-tab" data-tab="subs">订阅管理</button>
+          <button class="nav-tab" data-tab="connect">接入客户端</button>
+          <button class="nav-tab" data-tab="settings">设置</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="btnProbeLatency" class="btn btn-secondary btn-sm" title="立即测试全部节点延迟">
+            <span class="btn-icon">⚡</span><span class="hide-xs">测延迟</span>
+          </button>
+          <button id="btnProbeQuality" class="btn btn-primary btn-sm" title="使用 ipx.al 检测出口 IP 质量评分">
+            <span class="btn-icon">🛡️</span><span class="hide-xs">测质量</span>
+          </button>
+          <button id="btnTheme" class="btn btn-icon-only" title="切换浅色 / 深色模式" aria-label="切换主题">◐</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Core warning banner (if xray/sing-box missing) -->
+    <div id="coreAlert" class="banner banner-warn hidden">
+      <div class="banner-body">
+        <strong>未检测到代理内核</strong>
+        <span id="coreAlertMsg"></span>
+      </div>
+      <button class="btn btn-sm btn-secondary" data-jump="connect">查看 Termux 安装命令</button>
+    </div>
+
+    <!-- Demo mode banner -->
+    <div id="demoBanner" class="banner banner-info hidden">
+      <div class="banner-body">
+        <strong>演示模式 (--demo)</strong>
+        <span>当前展示内置示例节点与模拟延迟波动；实际使用时去掉 <code>--demo</code> 并导入你的 v2rayNG 订阅即可。</span>
+      </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="main-container">
+      <!-- Active Gateway Summary Card (Always visible on Nodes tab) -->
+      <section id="view-nodes" class="view active">
+        <section class="gateway-card" aria-label="当前出口与网关状态">
+          <div class="gateway-main">
+            <div class="gateway-left">
+              <div class="label-micro">当前活跃出口</div>
+              <div class="active-node-row">
+                <span class="active-flag" id="activeFlag">🌐</span>
+                <div class="active-meta">
+                  <div class="active-name" id="activeName">未选择节点</div>
+                  <div class="active-sub mono" id="activeSub">请先在「订阅管理」导入 v2rayNG 订阅</div>
+                </div>
+              </div>
+              <div class="active-badges" id="activeBadges"></div>
+            </div>
+
+            <div class="gateway-metrics">
+              <div class="metric-box">
+                <div class="metric-label">ipx.al 健康分</div>
+                <div class="metric-value mono" id="activeScore">--</div>
+                <div class="metric-foot" id="activeGrade">未检测</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">实时延迟</div>
+                <div class="metric-value mono" id="activeLatency">--</div>
+                <div class="metric-foot mono" id="activeJitter">抖动 --</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">网关流量</div>
+                <div class="metric-value mono" id="gatewayTraffic">0 B</div>
+                <div class="metric-foot mono" id="gatewayConns">连接 0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gateway-footer">
+            <div class="policy-controls">
+              <label class="inline-field">
+                <span>切换模式</span>
+                <select id="policyMode">
+                  <option value="manual">手动锁定</option>
+                  <option value="auto_country">指定国家自动择优</option>
+                  <option value="auto_global">全局自动择优</option>
+                </select>
+              </label>
+              <label class="inline-field hidden" id="policyCountryWrap">
+                <span>目标国家</span>
+                <select id="policyCountry"></select>
+              </label>
+              <label class="inline-field">
+                <span>择优权重</span>
+                <select id="policyStrategy">
+                  <option value="composite">综合分（质量+延迟）</option>
+                  <option value="quality">IP 质量最高优先</option>
+                  <option value="latency">延迟最低优先</option>
+                </select>
+              </label>
+              <label class="check-inline">
+                <input type="checkbox" id="policyFailover" />
+                <span>断线自动切</span>
+              </label>
+            </div>
+            <div class="gateway-addr-pill mono" id="gatewayAddrInfo">SOCKS5 127.0.0.1:10808</div>
+          </div>
+        </section>
+
+        <!-- Country Groups Strip -->
+        <section class="section-block" aria-label="按国家分组">
+          <div class="section-head">
+            <h2>国家 / 地区分组</h2>
+            <span class="section-hint" id="countrySummary">共 0 个地区</span>
+          </div>
+          <div class="country-strip" id="countryStrip"></div>
+        </section>
+
+        <!-- Filter & Sort Toolbar -->
+        <section class="toolbar" aria-label="节点筛选与排序">
+          <div class="search-wrap">
+            <input type="search" id="searchInput" placeholder="搜索节点名、出口 IP、ASN 或运营商…" autocomplete="off" />
+          </div>
+          <div class="filter-group">
+            <select id="sortSelect" aria-label="排序方式">
+              <option value="composite">按综合推荐排序</option>
+              <option value="score">按质量评分从高到低</option>
+              <option value="latency">按延迟从低到高</option>
+              <option value="name">按名称排序</option>
+            </select>
+            <button id="filterOnline" class="chip-toggle" type="button">仅在线</button>
+            <button id="filterNative" class="chip-toggle" type="button">仅原生</button>
+            <button id="filterISP" class="chip-toggle" type="button">仅家宽/移动</button>
+          </div>
+        </section>
+
+        <!-- Probe Progress Bar -->
+        <div id="probeBar" class="probe-bar hidden">
+          <span class="spinner"></span>
+          <span id="probeBarText">正在检测节点…</span>
+        </div>
+
+        <!-- Node List -->
+        <section id="nodeList" class="node-list" aria-label="节点列表"></section>
+      </section>
+
+      <!-- Subscriptions View -->
+      <section id="view-subs" class="view">
+        <div class="panel-grid">
+          <div class="card">
+            <h2>导入机场订阅或节点</h2>
+            <p class="card-desc">自动识别 <strong>Clash / Mihomo YAML</strong>、<strong>v2rayNG / Shadowrocket Base64</strong>、<strong>sing-box JSON</strong>、<strong>Surge <code>[Proxy]</code></strong> 及单条 <code>vless://</code> <code>vmess://</code> <code>trojan://</code> <code>ss://</code> <code>hysteria2://</code> <code>tuic://</code> 链接。</p>
+
+            <form id="subForm" class="stack-form">
+              <label class="field">
+                <span>分组名称</span>
+                <input type="text" id="subName" placeholder="例如：主力机场订阅（Clash / V2Ray 通用）" />
+              </label>
+
+              <div class="segmented" role="tablist">
+                <button type="button" class="seg-btn active" data-import="url">订阅链接 (URL)</button>
+                <button type="button" class="seg-btn" data-import="raw">粘贴 YAML / JSON / 节点文本</button>
+              </div>
+
+              <label class="field" id="importUrlField">
+                <span>订阅地址（Clash / V2Ray / sing-box 订阅链接均可）</span>
+                <input type="url" id="subUrl" placeholder="https://your-provider.com/api/v1/client/subscribe?token=..." />
+              </label>
+
+              <label class="field hidden" id="importRawField">
+                <span>粘贴 Clash YAML、sing-box JSON、Surge 配置、Base64 或节点链接</span>
+                <textarea id="subRaw" rows="6" placeholder="直接粘贴 Clash 配置文件、sing-box JSON、Base64 文本，或每行一条 vless:// vmess:// trojan:// ss:// hysteria2:// 链接"></textarea>
+              </label>
+
+              <button type="submit" id="btnAddSub" class="btn btn-primary">导入并开始监控</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h2>已添加的订阅</h2>
+              <span class="section-hint" id="subCountHint">0 个</span>
+            </div>
+            <div id="subList" class="sub-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Multi-Client VPN Integration View -->
+      <section id="view-connect" class="view">
+        <div class="card">
+          <div class="section-head">
+            <h2>多 VPN 客户端一键接入中心</h2>
+            <span class="section-hint">支持 Clash / v2rayNG / sing-box / Shadowrocket / Surge</span>
+          </div>
+          <p class="card-desc">选择你正在使用的 VPN App，即可获得对应格式的<strong>智能网关订阅</strong>（一键秒切不断连）和<strong>清洗评分直连订阅</strong>。</p>
+
+          <div class="client-tabs" id="clientTabs" role="tablist" aria-label="选择 VPN 客户端">
+            <button type="button" class="client-pill active" data-client="clash">🐱 Clash / FlClash / Mihomo</button>
+            <button type="button" class="client-pill" data-client="v2ray">🚀 v2rayNG / v2rayN</button>
+            <button type="button" class="client-pill" data-client="singbox">📦 sing-box / NekoBox / Hiddify</button>
+            <button type="button" class="client-pill" data-client="shadowrocket">🛸 Shadowrocket / Karing</button>
+            <button type="button" class="client-pill" data-client="surge">🌊 Surge / Surfboard / Loon</button>
+          </div>
+
+          <div class="steps-grid" id="clientSteps"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2 id="exportTitle">导出带评分标签的直连订阅</h2>
+            <span class="section-hint" id="exportHint">节点名自动附带 [健康分·类型|延迟]</span>
+          </div>
+          <p class="card-desc" id="exportDesc">即使不经过本地网关，也可以把 V2Pulse 按 <code>ipx.al</code> 评分和延迟清洗排序好的节点直接导入你的客户端使用：</p>
+          <div id="exportSubList" class="export-list"></div>
+        </div>
+      </section>
+
+      <!-- Settings View -->
+      <section id="view-settings" class="view">
+        <div class="card">
+          <h2>监控与内核设置</h2>
+          <form id="settingsForm" class="settings-grid">
+            <label class="field">
+              <span>代理内核偏好</span>
+              <select id="cfgEngine">
+                <option value="auto">自动检测（优先 sing-box，其次 xray）</option>
+                <option value="sing-box">sing-box（支持 Hysteria2 / TUIC / VLESS 等全协议）</option>
+                <option value="xray">xray（与 v2rayNG 原生内核一致）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>自定义内核路径（留空自动查找）</span>
+              <input type="text" id="cfgBinaryPath" placeholder="/data/data/com.termux/files/usr/bin/sing-box" />
+            </label>
+            <label class="field">
+              <span>延迟测试 URL</span>
+              <input type="url" id="cfgTestUrl" placeholder="https://cp.cloudflare.com/generate_204" />
+            </label>
+            <label class="field">
+              <span>自动测延迟周期（秒）</span>
+              <input type="number" id="cfgInterval" min="15" max="3600" />
+            </label>
+            <label class="field">
+              <span>单次测延迟超时（毫秒）</span>
+              <input type="number" id="cfgTimeout" min="1000" max="15000" step="500" />
+            </label>
+            <label class="field">
+              <span>测延迟并发数</span>
+              <input type="number" id="cfgLatConc" min="1" max="50" />
+            </label>
+            <label class="field">
+              <span>ipx.al 质量评分缓存时长（小时）</span>
+              <input type="number" id="cfgQualCache" min="1" max="72" />
+            </label>
+            <label class="field">
+              <span>ipx.al 质量检测并发（建议 1-3，避免限流）</span>
+              <input type="number" id="cfgQualConc" min="1" max="6" />
+            </label>
+            <label class="check-field">
+              <input type="checkbox" id="cfgAutoProbe" />
+              <span>开启后台定时延迟监控</span>
+            </label>
+            <label class="check-field">
+              <input type="checkbox" id="cfgAllowLAN" />
+              <span>允许局域网访问（重启生效）</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">保存设置</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="移动端底部导航">
+      <button class="bottom-tab active" data-tab="nodes">
+        <span class="bt-icon">📡</span><span>节点</span>
+      </button>
+      <button class="bottom-tab" data-tab="subs">
+        <span class="bt-icon">📥</span><span>订阅</span>
+      </button>
+      <button class="bottom-tab" data-tab="connect">
+        <span class="bt-icon">🔗</span><span>接入</span>
+      </button>
+      <button class="bottom-tab" data-tab="settings">
+        <span class="bt-icon">⚙️</span><span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Node Detail Bottom Sheet / Side Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="detailDrawer" class="detail-drawer hidden" aria-label="节点质量详情">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title-row">
+          <span id="drawerFlag">🌐</span>
+          <h2 id="drawerName">节点详情</h2>
+        </div>
+        <div class="drawer-sub mono" id="drawerMeta"></div>
+      </div>
+      <button id="btnCloseDrawer" class="btn btn-icon-only" aria-label="关闭详情">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+    <div class="drawer-footer">
+      <button id="btnDrawerSwitch" class="btn btn-primary">切换到此节点</button>
+      <button id="btnDrawerLatency" class="btn btn-secondary">测延迟</button>
+      <button id="btnDrawerQuality" class="btn btn-secondary">刷新 ipx.al</button>
+      <button id="btnDrawerCopy" class="btn btn-secondary">复制链接</button>
+    </div>
+  </aside>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
