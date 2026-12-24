@@ -75,6 +75,9 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 	p := n.Params
 	switch n.Protocol {
 	case model.ProtoVLESS:
+		if strings.TrimSpace(p["uuid"]) == "" {
+			return nil
+		}
 		ob := map[string]any{
 			"type":        "vless",
 			"tag":         n.Tag,
@@ -82,8 +85,8 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 			"server_port": n.Port,
 			"uuid":        p["uuid"],
 		}
-		if p["flow"] != "" {
-			ob["flow"] = p["flow"]
+		if flow := normalizeSingBoxFlow(p["flow"]); flow != "" {
+			ob["flow"] = flow
 		}
 		if tlsObj := buildSingBoxTLS(n, strings.ToLower(p["security"])); tlsObj != nil {
 			ob["tls"] = tlsObj
@@ -94,6 +97,9 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 		return ob
 
 	case model.ProtoVMess:
+		if strings.TrimSpace(p["uuid"]) == "" {
+			return nil
+		}
 		aid, _ := strconv.Atoi(p["alterId"])
 		ob := map[string]any{
 			"type":        "vmess",
@@ -102,7 +108,7 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 			"server_port": n.Port,
 			"uuid":        p["uuid"],
 			"alter_id":    aid,
-			"security":    defaultStr(p["security"], "auto"),
+			"security":    normalizeVMessSecurity(p["security"]),
 		}
 		if strings.ToLower(p["tls"]) == "tls" {
 			if tlsObj := buildSingBoxTLS(n, "tls"); tlsObj != nil {
@@ -115,6 +121,9 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 		return ob
 
 	case model.ProtoTrojan:
+		if strings.TrimSpace(p["password"]) == "" {
+			return nil
+		}
 		ob := map[string]any{
 			"type":        "trojan",
 			"tag":         n.Tag,
@@ -132,6 +141,9 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 		return ob
 
 	case model.ProtoSS:
+		if strings.TrimSpace(p["method"]) == "" {
+			return nil
+		}
 		ob := map[string]any{
 			"type":        "shadowsocks",
 			"tag":         n.Tag,
@@ -155,7 +167,7 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 				"insecure":    isTruthy(p["allowInsecure"]),
 			},
 		}
-		if p["obfs"] != "" {
+		if p["obfs"] != "" && !strings.EqualFold(p["obfs"], "none") {
 			ob["obfs"] = map[string]any{
 				"type":     p["obfs"],
 				"password": p["obfsPassword"],
@@ -164,6 +176,9 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 		return ob
 
 	case model.ProtoTUIC:
+		if strings.TrimSpace(p["uuid"]) == "" {
+			return nil
+		}
 		tlsObj := map[string]any{
 			"enabled":     true,
 			"server_name": firstNonEmpty(p["sni"], n.Server),
@@ -219,6 +234,41 @@ func buildSingBoxOutbound(n model.Node) map[string]any {
 	}
 }
 
+func normalizeSingBoxFlow(flow string) string {
+	f := strings.ToLower(strings.TrimSpace(flow))
+	switch f {
+	case "xtls-rprx-vision", "xtls-rprx-vision-udp443":
+		return "xtls-rprx-vision"
+	default:
+		// Ignore "none" or unsupported legacy xtls flows so sing-box doesn't fatal
+		return ""
+	}
+}
+
+func normalizeVMessSecurity(sec string) string {
+	s := strings.ToLower(strings.TrimSpace(sec))
+	switch s {
+	case "auto", "none", "zero", "aes-128-gcm", "aes-128-cfb", "chacha20-poly1305":
+		return s
+	default:
+		return "auto"
+	}
+}
+
+func normalizeUTLSFingerprint(fp string) string {
+	f := strings.ToLower(strings.TrimSpace(fp))
+	switch f {
+	case "", "none":
+		return ""
+	case "random":
+		return "randomized"
+	case "chrome", "firefox", "edge", "safari", "360", "qq", "ios", "android", "randomized":
+		return f
+	default:
+		return "chrome"
+	}
+}
+
 func buildSingBoxTLS(n model.Node, sec string) map[string]any {
 	p := n.Params
 	sni := firstNonEmpty(p["sni"], p["host"], n.Server)
@@ -232,20 +282,27 @@ func buildSingBoxTLS(n model.Node, sec string) map[string]any {
 		if p["alpn"] != "" {
 			tlsObj["alpn"] = splitCSV(p["alpn"])
 		}
-		if p["fp"] != "" {
+		if fp := normalizeUTLSFingerprint(p["fp"]); fp != "" {
 			tlsObj["utls"] = map[string]any{
 				"enabled":     true,
-				"fingerprint": p["fp"],
+				"fingerprint": fp,
 			}
 		}
 		return tlsObj
 	case "reality":
+		if strings.TrimSpace(p["pbk"]) == "" {
+			return nil
+		}
+		fp := normalizeUTLSFingerprint(p["fp"])
+		if fp == "" {
+			fp = "chrome"
+		}
 		return map[string]any{
 			"enabled":     true,
 			"server_name": sni,
 			"utls": map[string]any{
 				"enabled":     true,
-				"fingerprint": defaultStr(p["fp"], "chrome"),
+				"fingerprint": fp,
 			},
 			"reality": map[string]any{
 				"enabled":    true,

@@ -9,7 +9,7 @@ import (
 
 func TestGenerateXrayAndSingBoxConfigs(t *testing.T) {
 	raw := `
-vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@jp.example.com:443?security=reality&sni=www.apple.com&fp=chrome&pbk=abc&sid=01&type=tcp#JP
+vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@jp.example.com:443?flow=none&security=reality&sni=www.apple.com&fp=none&pbk=abc&sid=01&type=tcp#JP
 trojan://pass123@hk.example.com:443?sni=hk.example.com&type=ws&path=/t#HK
 hy2://secret@us.example.com:8443?sni=us.example.com#US
 `

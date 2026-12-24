@@ -88,8 +88,8 @@ func buildXrayOutbound(n model.Node) map[string]any {
 			"id":         p["uuid"],
 			"encryption": defaultStr(p["encryption"], "none"),
 		}
-		if p["flow"] != "" {
-			user["flow"] = p["flow"]
+		if f := strings.TrimSpace(p["flow"]); f != "" && !strings.EqualFold(f, "none") {
+			user["flow"] = f
 		}
 		return map[string]any{
 			"tag":      n.Tag,
