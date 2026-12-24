@@ -1,0 +1,70 @@
+name: Release V2Pulse
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Run tests
+        run: go test -race ./...
+
+      - name: Build multi-platform binaries
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-android-arm64 .
+          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-linux-amd64 .
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-darwin-arm64 .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-windows-amd64.exe .
+          (cd dist && sha256sum v2pulse-* > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" \
+            dist/v2pulse-android-arm64 \
+            dist/v2pulse-linux-amd64 \
+            dist/v2pulse-darwin-arm64 \
+            dist/v2pulse-windows-amd64.exe \
+            dist/SHA256SUMS.txt \
+            --title "V2Pulse $TAG_NAME" \
+            --notes "## V2Pulse $TAG_NAME
+
+          Multi-client proxy node real-time latency monitor, \`ipx.al\` IP quality scorer, real exit-country grouper & zero-downtime switcher.
+
+          ### Prebuilt Binaries (Zero Dependencies, Embedded Web UI)
+          - **Android Termux (ARM64)**: \`v2pulse-android-arm64\`
+          - **Linux (x86_64)**: \`v2pulse-linux-amd64\`
+          - **macOS (Apple Silicon)**: \`v2pulse-darwin-arm64\`
+          - **Windows (x86_64)**: \`v2pulse-windows-amd64.exe\`
+
+          ### Quick Run on Android Termux (No git / golang needed)
+          \`\`\`bash
+          curl -L -o \$PREFIX/bin/v2pulse https://github.com/y1149435315/v2pulse/releases/download/$TAG_NAME/v2pulse-android-arm64
+          chmod +x \$PREFIX/bin/v2pulse
+          v2pulse
+          \`\`\`
+          Then open \`http://127.0.0.1:8787\` in your phone browser."
