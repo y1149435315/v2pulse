@@ -32,6 +32,7 @@ func main() {
 	webAddr := flag.String("web", "", "Web 控制台监听地址 (默认 127.0.0.1:8787)")
 	socksAddr := flag.String("socks", "", "本地 SOCKS5 网关地址 (默认 127.0.0.1:18080)")
 	httpAddr := flag.String("http", "", "本地 HTTP 代理地址 (默认 127.0.0.1:18081)")
+	corePath := flag.String("core", "", "指定 sing-box / xray 内核可执行文件路径")
 	dataDir := flag.String("data", defaultDataDir, "配置与缓存数据目录")
 	demoMode := flag.Bool("demo", false, "以内置演示节点数据运行（无需真实订阅和内核，用于预览界面）")
 	allowLAN := flag.Bool("lan", false, "允许局域网设备访问 Web 控制台与代理端口")
@@ -58,10 +59,13 @@ func main() {
 	if *httpAddr != "" {
 		cfg.HTTPAddr = *httpAddr
 	}
+	if *corePath != "" {
+		cfg.CoreBinaryPath = *corePath
+	}
 	if *allowLAN {
 		cfg.AllowLAN = true
 	}
-	if *webAddr != "" || *socksAddr != "" || *httpAddr != "" || *allowLAN {
+	if *webAddr != "" || *socksAddr != "" || *httpAddr != "" || *corePath != "" || *allowLAN {
 		_, _ = engine.UpdateSettings(cfg)
 	}
 

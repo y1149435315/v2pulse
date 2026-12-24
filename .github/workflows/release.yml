@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.1.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: write
@@ -25,18 +25,57 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.22'
+          cache: false
 
-      - name: Run tests
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Run Go tests
         run: go test -race ./...
 
-      - name: Build multi-platform binaries
+      - name: Build multi-platform Go binaries
         run: |
           mkdir -p dist
           CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-android-arm64 .
           CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-linux-amd64 .
           CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-darwin-arm64 .
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/v2pulse-windows-amd64.exe .
-          (cd dist && sha256sum v2pulse-* > SHA256SUMS.txt)
+
+      - name: Stage ARM64 binaries into Android APK jniLibs
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp dist/v2pulse-android-arm64 android/app/src/main/jniLibs/arm64-v8a/libv2pulse.so
+          curl -fSL -o /tmp/sing-box.tar.gz \
+            "https://github.com/SagerNet/sing-box/releases/download/v1.14.11/sing-box-1.14.11-android-arm64.tar.gz"
+          tar -xzf /tmp/sing-box.tar.gz --strip-components=1 -C /tmp --wildcards '*/sing-box'
+          mv /tmp/sing-box android/app/src/main/jniLibs/arm64-v8a/libsingbox.so
+          chmod +x android/app/src/main/jniLibs/arm64-v8a/*.so
+          ls -lh android/app/src/main/jniLibs/arm64-v8a/
+
+      - name: Build signed Android APK (V2Pulse-arm64.apk)
+        working-directory: android
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/v2pulse-release.jks \
+            -storepass v2pulse123 \
+            -keypass v2pulse123 \
+            -alias v2pulse \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=V2Pulse, OU=App, O=V2Pulse, L=Tokyo, ST=Tokyo, C=JP"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../dist/V2Pulse-arm64.apk
+
+      - name: Generate SHA256SUMS
+        run: |
+          (cd dist && sha256sum V2Pulse-arm64.apk v2pulse-* > SHA256SUMS.txt)
           ls -lh dist/
 
       - name: Publish GitHub Release
@@ -45,6 +84,7 @@ jobs:
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
           gh release create "$TAG_NAME" \
+            dist/V2Pulse-arm64.apk \
             dist/v2pulse-android-arm64 \
             dist/v2pulse-linux-amd64 \
             dist/v2pulse-darwin-arm64 \
@@ -53,18 +93,12 @@ jobs:
             --title "V2Pulse $TAG_NAME" \
             --notes "## V2Pulse $TAG_NAME
 
-          Multi-client proxy node real-time latency monitor, \`ipx.al\` IP quality scorer, real exit-country grouper & zero-downtime switcher.
+          ### 🎉 Standalone Android APK (No Termux Needed!)
+          - **\`V2Pulse-arm64.apk\`**: Bundles both \`v2pulse\` and \`sing-box\` inside a single Android app with a built-in WebView console and foreground keep-alive service.
+          - Just install the APK, tap the **V2Pulse** icon on your home screen, import your v2rayNG / Clash subscription, and start monitoring real-time latency & \`ipx.al\` IP quality scores immediately!
 
-          ### Prebuilt Binaries (Zero Dependencies, Embedded Web UI)
+          ### CLI / Termux / Desktop Binaries
           - **Android Termux (ARM64)**: \`v2pulse-android-arm64\`
           - **Linux (x86_64)**: \`v2pulse-linux-amd64\`
           - **macOS (Apple Silicon)**: \`v2pulse-darwin-arm64\`
-          - **Windows (x86_64)**: \`v2pulse-windows-amd64.exe\`
-
-          ### Quick Run on Android Termux (No git / golang needed)
-          \`\`\`bash
-          curl -L -o \$PREFIX/bin/v2pulse https://github.com/y1149435315/v2pulse/releases/download/$TAG_NAME/v2pulse-android-arm64
-          chmod +x \$PREFIX/bin/v2pulse
-          v2pulse
-          \`\`\`
-          Then open \`http://127.0.0.1:8787\` in your phone browser."
+          - **Windows (x86_64)**: \`v2pulse-windows-amd64.exe\`"

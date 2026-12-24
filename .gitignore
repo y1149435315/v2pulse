@@ -3,3 +3,8 @@ dist/
 *.log
 *.pid
 .DS_Store
+android/.gradle/
+android/app/build/
+android/app/src/main/jniLibs/
+android/app/*.jks
+android/local.properties

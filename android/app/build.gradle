@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.v2pulse.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.v2pulse.app"
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName "1.1.0"
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = file("v2pulse-release.jks")
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv("V2PULSE_KEYSTORE_PASS") ?: "v2pulse123"
+                keyAlias System.getenv("V2PULSE_KEY_ALIAS") ?: "v2pulse"
+                keyPassword System.getenv("V2PULSE_KEY_PASS") ?: "v2pulse123"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (file("v2pulse-release.jks").exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // REQUIRED on Android 10+ so libv2pulse.so and libsingbox.so are extracted
+            // into nativeLibraryDir with executable SELinux permissions.
+            useLegacyPackaging = true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

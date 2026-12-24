@@ -839,6 +839,13 @@
   }
 
   async function copyText(text) {
+    if (window.V2PulseAndroid && typeof window.V2PulseAndroid.copy === "function") {
+      try {
+        window.V2PulseAndroid.copy(String(text));
+        showToast("已复制到剪贴板");
+        return;
+      } catch {}
+    }
     try {
       await navigator.clipboard.writeText(text);
       showToast("已复制到剪贴板");
