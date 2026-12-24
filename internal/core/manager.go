@@ -64,25 +64,33 @@ func (m *Manager) DetectBinary(preferredEngine, explicitPath string) (string, st
 		candidates = []string{"sing-box", "xray"}
 	}
 
-	prefix := os.Getenv("PREFIX") // Termux: /data/data/com.termux/files/usr
-	extraDirs := []string{
-		filepath.Join(m.dataDir, "bin"),
-		"/usr/local/bin",
-		"/usr/bin",
-	}
-	if prefix != "" {
-		extraDirs = append([]string{filepath.Join(prefix, "bin")}, extraDirs...)
+	// Build search directories: PREFIX/bin, PATH entries, and common fallbacks.
+	// Avoid os/exec.LookPath because Go's linux/arm64 LookPath invokes faccessat2(2),
+	// which Android's seccomp filter terminates with SIGSYS.
+	var searchDirs []string
+	seenDir := make(map[string]bool)
+	addDir := func(d string) {
+		if d == "" || seenDir[d] {
+			return
+		}
+		seenDir[d] = true
+		searchDirs = append(searchDirs, d)
 	}
 
+	if prefix := os.Getenv("PREFIX"); prefix != "" {
+		addDir(filepath.Join(prefix, "bin"))
+	}
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		addDir(d)
+	}
+	addDir(filepath.Join(m.dataDir, "bin"))
+	addDir("/usr/local/bin")
+	addDir("/usr/bin")
+
 	for _, name := range candidates {
-		if p, err := exec.LookPath(name); err == nil {
-			m.engine = name
-			m.binaryPath = p
-			return name, p
-		}
-		for _, dir := range extraDirs {
+		for _, dir := range searchDirs {
 			p := filepath.Join(dir, name)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			if isExecutableFile(p) {
 				m.engine = name
 				m.binaryPath = p
 				return name, p
@@ -93,6 +101,14 @@ func (m *Manager) DetectBinary(preferredEngine, explicitPath string) (string, st
 	m.engine = "missing"
 	m.binaryPath = ""
 	return "missing", ""
+}
+
+func isExecutableFile(path string) bool {
+	st, err := os.Stat(path)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	return st.Mode().Perm()&0o111 != 0
 }
 
 // Reload generates core config for nodes and restarts the core subprocess.
