@@ -3,6 +3,7 @@ package monitor
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -915,6 +916,7 @@ func (e *Engine) newNodeHTTPClient(tag string, timeout time.Duration) *http.Clie
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			return gateway.DialSOCKS5(ctx, internalAddr, tag, core.InternalAuthPass, addr)
 		},
+		TLSClientConfig:       &tls.Config{RootCAs: RootCAs()},
 		DisableKeepAlives:     true,
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
@@ -1174,7 +1176,13 @@ func aggregateCountries(nodes []model.Node) []model.CountryGroup {
 }
 
 func fetchSubscriptionURL(subURL string) (string, error) {
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{
+		Timeout: 20 * time.Second,
+		Transport: &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: &tls.Config{RootCAs: RootCAs()},
+		},
+	}
 	// Prefer clash.meta UA first (richer metadata & Hysteria2/VLESS support from airports),
 	// falling back to v2rayNG UA if the provider only serves V2Ray format or rejects clash UA.
 	userAgents := []string{"clash.meta", "v2rayNG/1.9.16"}

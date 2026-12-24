@@ -39,6 +39,7 @@ func main() {
 	flag.Parse()
 
 	ensureTermuxDNSResolver()
+	monitor.InitDefaultTLS()
 
 	st := store.New(*dataDir)
 	coreMgr := core.NewManager(*dataDir)

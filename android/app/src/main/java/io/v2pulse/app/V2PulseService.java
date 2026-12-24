@@ -96,6 +96,7 @@ public class V2PulseService extends Service {
             Map<String, String> env = pb.environment();
             env.put("HOME", dataDir.getAbsolutePath());
             env.put("TMPDIR", getCacheDir().getAbsolutePath());
+            env.put("SSL_CERT_DIR", "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts");
 
             daemonProcess = pb.start();
         } catch (Exception e) {
